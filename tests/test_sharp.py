@@ -133,6 +133,15 @@ def test_the_derivative_may_be_negative_for_a_flipped_picture():
     assert sample_point(10.3, 20.3, -1 / 3, -1 / 4) == pytest.approx((S.reference(10.3, 3), S.reference(20.3, 4)))
 
 
+@pytest.mark.parametrize("grad", [0.0, 1e-12, -0.0])
+def test_a_zero_derivative_cannot_make_a_nan_because_the_scale_is_kept_at_16(grad):
+    """RCP of 0 is infinity and 0 * infinity is NaN; the guard turns the scale into 16 first (the sample is then on the edge texel)."""
+    for u in (12.0, 12.3, 0.0, 639.5):
+        got = sample_point(u, 5.5, grad, grad)
+        assert not any(math.isnan(x) for x in got)
+        assert got[0] == pytest.approx(S.reference(u, S.S_MAX))
+
+
 def test_a_scale_below_one_only_narrows_the_band_and_stays_inside_the_texels():
     """The PS1 shader clamps s to [1, 16]; here a minified frame (s < 1) samples closer to the edge, within half a texel of it."""
     for s in (0.25, 0.5, 0.9):
@@ -214,16 +223,18 @@ def test_the_prefix_listing():
     lines = [F.describe(ins, c) for ins, c in F.split(words)]
     assert lines == [
         "MOV R1.xy f[TEX0].xyyy, R0, R0",
-        "ADD R2.xy R1, #c.xyyy, R0 [0.5, 0.5, 0.0, 0.0]",
+        "MOV R6.xy #c.xyyy, R0, R0 [0.5, 16.0, 0.0, 0.0]",
+        "ADD R2.xy R1, R6.xxxx, R0",
         "FLR R2.xy R2, R0, R0",
         "ADD R3.xy R1, -R2, R0",
         "DDX R4.xy R1, R0, R0",
         "DDY R5.xy R1, R0, R0",
         "RCP R4.x |R4.xxxx|, R0, R0",
         "RCP R4.y |R5.yyyy|, R0, R0",
+        "MIN R4.xy R4, R6.yyyy, R0",
         "MUL R3.xy R3, R4, R0",
-        "MAX R3.xy R3, #c.xyyy, R0 [-0.5, -0.5, 0.0, 0.0]",
-        "MIN R3.xy R3, #c.xyyy, R0 [0.5, 0.5, 0.0, 0.0]",
+        "MAX R3.xy R3, -R6.xxxx, R0",
+        "MIN R3.xy R3, R6.xxxx, R0",
         "ADD R3.xy R2, R3, R0",
         "TEX R0.xyzw R3, R0, R0",
     ]
