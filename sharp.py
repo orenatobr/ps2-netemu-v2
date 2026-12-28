@@ -13,8 +13,8 @@ This is DuckStation's "Bilinear (Sharp)": the texture coordinate is pulled to th
 but in a band one output pixel wide around each texel edge, and the hardware bilinear filter blends only inside that
 band. With u in texels, b = floor(u + 0.5) the nearest edge, d = u - b in [-0.5, 0.5) and s the output pixels per
 texel (1 / |du/dx|, from the derivative of the interpolated coordinate), the shader samples at
-`b + clamp(d * s, -0.5, 0.5)`, and the same for v with 1 / |dv/dy|. The shader of the PS1 emulator (`ps1_netemu_v2`) has
-two more clamps on s (to [1, 16]); they cost 4 slots and are left out here, see "Size".
+`b + clamp(d * s, -0.5, 0.5)`, and the same for v with 1 / |dv/dy|. The shader of the PS1 emulator (`ps1_netemu_v2`) clamps
+s to [1, 16]; here only the upper guard is kept (the lower one costs slots, see "Size").
 
 Size: the init code (`0x282880`) copies each program into the RSX memory at a fixed offset (`0x1000` and `0x28000`), with the size its header
 gives, and nothing in the image says what lies after them. So the new program has exactly the size of the stock smoothing one
@@ -23,9 +23,8 @@ covers the same bytes as before and the plain program is not touched at all. The
 program always (two branches), so the picture is sharp whatever the Smoothing item says. The routine builds the shader control
 word from the program header, so the register count (4 to 6) is a header edit. Nothing is added to the image.
 
-ponytail: s is not clamped. Without it the shader cannot give a NaN only while the derivative of the coordinate is not 0, which holds
-for the picture quad (a linear coordinate over a rectangle that is never empty); a scale below 1 only makes the band
-narrower than the texel, which blends like plain bilinear. Restore the two clamps if the quad ever degenerates.
+ponytail: s is not clamped from below. A scale below 1 (a minified frame) only makes the band narrower than the texel, which blends like
+plain bilinear; the picture quad is always magnified. Restore the clamp (MAX R4, 1, one more slot) if the output ever gets smaller than the frame.
 """
 from __future__ import annotations
 
@@ -39,7 +38,8 @@ PICK_SMOOTHING = ((0x2830F4, 0x60000000), (0x2834CC, 0x4BFFFC2C))  # nop (fall i
 TEXTURE_UNIT = 10  # the frame
 HEAD_BYTES = 0x140  # header, parameters and strings; the microcode starts right after
 CONF_OFF = 0x120  # the fragment program configuration: +0 slots (16 byte units), +0x10 (register count << 8 | flags)
-REGISTERS = 6  # R0..R5 are used
+REGISTERS = 7  # R0..R6 are used
+S_MAX = 16.0  # output pixels per texel is kept at most this, so a zero derivative cannot make a NaN
 
 STOCK_PROGRAM = bytes.fromhex(
     "00001b5c00000006000002400000000400000020000001200000010000000140"
@@ -68,24 +68,29 @@ def prefix() -> list[F.Inst]:
 
     The interpolant is read by one instruction only (`MOV R1.xy, f[TEX0]`), which is the one way the stock programs read
     it (none mixes it with a constant or a second register); everything after works on R1. The perspective flag of the
-    interpolant source is 0, as in both stock programs of this emulator.
+    interpolant source is 0, as in both stock programs of this emulator. The constants are loaded once into R6
+    (`MOV R6.xy, c`: 0.5 and 16), so each later use is one slot instead of two: that is what keeps the guard on the
+    scale inside 16 slots.
 
     Returns:
         The instructions, the last one (the TEX) without the end flag: `assemble` adds it.
     """
-    half, mhalf = (0.5, 0.5, 0.0, 0.0), (-0.5, -0.5, 0.0, 0.0)
+    k = (0.5, S_MAX, 0.0, 0.0)
+    half, top = F.R(6, "xxxx"), F.R(6, "yyyy")
     return [
         F.Inst("MOV", 1, "xy", (F.TEX0("xy"),), extra={"persp": 0}),  # R1 = (u, v) in texels
-        F.Inst("ADD", 2, "xy", (F.R(1), F.C("xy")), half),  # R2 = u + 0.5
+        F.Inst("MOV", 6, "xy", (F.C("xy"),), k),  # R6 = (0.5, 16)
+        F.Inst("ADD", 2, "xy", (F.R(1), half)),  # R2 = u + 0.5
         F.Inst("FLR", 2, "xy", (F.R(2),)),  # R2 = b, the nearest texel edge
         F.Inst("ADD", 3, "xy", (F.R(1), F.R(2, neg=True))),  # R3 = d = u - b
         F.Inst("DDX", 4, "xy", (F.R(1),)),  # R4.x = du/dx
         F.Inst("DDY", 5, "xy", (F.R(1),)),  # R5.y = dv/dy
         F.Inst("RCP", 4, "x", (F.R(4, "xxxx", abs=True),)),  # R4.x = s_x
         F.Inst("RCP", 4, "y", (F.R(5, "yyyy", abs=True),)),  # R4.y = s_y
+        F.Inst("MIN", 4, "xy", (F.R(4), top)),  # s <= 16, so a zero derivative cannot make a NaN
         F.Inst("MUL", 3, "xy", (F.R(3), F.R(4))),  # R3 = d * s
-        F.Inst("MAX", 3, "xy", (F.R(3), F.C("xy")), mhalf),
-        F.Inst("MIN", 3, "xy", (F.R(3), F.C("xy")), half),  # R3 = clamp(d * s, -0.5, 0.5)
+        F.Inst("MAX", 3, "xy", (F.R(3), F.R(6, "xxxx", neg=True))),  # R3 >= -0.5
+        F.Inst("MIN", 3, "xy", (F.R(3), half)),  # R3 = clamp(d * s, -0.5, 0.5)
         F.Inst("ADD", 3, "xy", (F.R(2), F.R(3))),  # R3 = b + clamp(...): the sample point
         F.Inst("TEX", 0, "xyzw", (F.R(3),), None, TEXTURE_UNIT),  # the stock instruction, on the new coordinate
     ]
@@ -99,8 +104,10 @@ def reference(u: float, s: float) -> float:
         s: Output pixels per texel (the shader derives it from the derivative of the coordinate).
 
     Returns:
-        The coordinate to sample at: the nearest texel edge plus the offset scaled by `s` and clamped to half a texel.
+        The coordinate to sample at: the nearest texel edge plus the offset scaled by `s` (at most `S_MAX`) and clamped
+        to half a texel.
     """
+    s = min(s, S_MAX)
     b = float(int((u + 0.5) // 1))
     return b + min(max((u - b) * s, -0.5), 0.5)
 

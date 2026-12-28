@@ -95,5 +95,6 @@ def test_real_file_patch_keeps_layout_and_valid_hashes(stock):
         raw = out[s.off:s.off + s.size]
         data = S._ctr(s.key, s.iv, raw) if s.encrypted else raw
         assert hmac.new(s.hmac_key, data, hashlib.sha1).digest() == meta.blob[s.hash_pos:s.hash_pos + 20]
-    changed = [i for i in range(len(elf)) if elf[i] != S.unpack(stock)[i]]
+    plain = S.unpack(stock)  # once: unpacking inside the comprehension ran it for every byte of the image (the test took hours)
+    changed = [i for i in range(len(elf)) if elf[i] != plain[i]]
     assert 0 < len(changed) <= 32
