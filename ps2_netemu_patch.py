@@ -5,7 +5,7 @@ replacements at virtual addresses plus byte replacements in the data segment; ev
 the original bytes first and refuses to touch anything else.
 
 Usage:
-    python ps2_netemu_patch.py INPUT.self OUTPUT.self [--experiment] [--up-convert=0|1|2] [--hotkey] [--start-fullscreen]
+    python ps2_netemu_patch.py INPUT.self OUTPUT.self [--experiment] [--up-convert=0|1|2] [--hotkey] [--start-fullscreen] [--sharp]
 """
 from __future__ import annotations
 
@@ -31,6 +31,7 @@ import cave_table
 import cave_wide
 import cave_wrap
 import selfio
+import sharp
 
 logger = logging.getLogger(__name__)
 STOCK_SHA256 = "bad3e45c9a81f25726e414b146ea5a112f28216ab4bdd2fd9f5c81b33d04c80a"
@@ -252,6 +253,15 @@ def start_fullscreen_edits() -> tuple[Edit, ...]:
     )
 
 
+def sharp_edits() -> tuple[Edit, ...]:
+    """Feature: the game frame is stretched with a sharp bilinear program instead of the plain or smoothing ones (sharp.py).
+
+    The new program is written over the stock smoothing program (same address, same size) and the picture routine always binds it:
+    nothing is added to the image and the plain program and the places the init code copies the programs to keep their size.
+    """
+    return cave_edits(sharp.build())
+
+
 def hotkey_edits() -> tuple[Edit, ...]:
     """EXPERIMENT: SELECT + L1 + R1 switches the live Screen Mode between Normal and Full Screen (cave_hotkey)."""
     patches, used = cave_hotkey.build(HOTKEY_CAVE_VA)
@@ -375,6 +385,8 @@ if __name__ == "__main__":
         chosen = chosen + wide_edits()
     if "--hotkey" in sys.argv:
         chosen = chosen + hotkey_edits()
+    if "--sharp" in sys.argv:
+        chosen = chosen + sharp_edits()
     if "--start-fullscreen" in sys.argv:
         chosen = chosen + start_fullscreen_edits()
     if any(a.startswith("--up-convert=") for a in sys.argv):

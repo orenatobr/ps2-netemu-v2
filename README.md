@@ -6,7 +6,7 @@ what changed in each release).
 
 ## Status
 
-Release `v2.16`. Checked on the console with the Grandia III and Dragon Quest VIII ISOs. The Screen Mode shortcut (SELECT + L1 + R1) was checked on the console, including the side bars after going back to Normal (`v2.15`).
+Release `v2.17`. Checked on the console with the Grandia III and Dragon Quest VIII ISOs. The Screen Mode shortcut (SELECT + L1 + R1) was checked on the console, including the side bars after going back to Normal (`v2.15`).
 
 | Feature | State |
 |---|---|
@@ -20,6 +20,7 @@ Release `v2.16`. Checked on the console with the Grandia III and Dragon Quest VI
 | **The emulator starts in Full Screen** | In `v2.16`, whatever Screen Mode the system sent. Two words of the video start-up. Not checked on a console yet. Replaces the `--up-convert=2` experiment (`v2.11`), which forced only the settings byte. |
 | 16:9 option in that menu (full screen stretch) | Not implemented as a menu item, see "16:9: what was found" below |
 | No blur: texture sampler NEAREST instead of LINEAR in the texture binder | In `v2.08`. By reading the code and host tests; not seen on the TV |
+| **Sharp picture: the game frame is stretched with a sharp bilinear program, not blurred** | In `v2.17`. Same shader as the PS1 emulator. The real init and picture routines run in a PowerPC simulator (release image, both flags) and the shader in a fragment simulator; not seen on a console yet. See "Feature 3" below. |
 | No dither: RSX dither switch (method `0x0300`) written as 0 in the state reset | In `v2.08`. Same caveat; on an 8 bits per channel target it should change nothing visible |
 | Radiata Stories (US) experience points through webMAN | Fixed in `v2.09`, speed in `v2.10`: the app writes a CONFIG with the unpack hook and only the safe loop edit beside the ISO (see "Radiata Stories" below). Played on a console |
 | Safe installer (backup, hash checks, restore) | In the package |
@@ -199,6 +200,40 @@ between cards (verified byte for byte). The installer (`installer/source/cards.c
 Saves kept in the old shared `PS2.VM2` do not appear in a new per-game card. To start a game with its save, copy it into
 the card with `ps2card.copy_save`.
 
+## Feature 3: the sharp picture
+
+The frame of the game is stretched to the screen by one textured quad (feature 1). A PS2 frame is 640 texels wide (or 512, 480...) and
+the screen is 1280 or 720 pixels wide, so the scale is rarely a whole number and plain bilinear filtering blurs every edge between two game pixels.
+`v2.17` replaces the fragment program of that draw with DuckStation's "Bilinear (Sharp)": the texture coordinate is pulled to the middle
+of the texel everywhere except in a band one output pixel wide around each texel edge, and the hardware filter blends only inside that band
+(`sharp.py` has the formula, its derivation and the program; it is the shader of the PS1 emulator with texture unit 10).
+
+What the code does (all found by reading the image and by running its own routines in `tests/ppcsim.py`):
+
+* The picture routine `0x282978` writes the frame as texture unit 10 itself: `A8R8G8B8|LN|UN` (coordinates in texels), 640x448, with the
+  filter word `0x02052000` (magnification LINEAR). So the NEAREST edit of the texture binder (`v2.08`, `--keep-filter` turns it off) never reached the
+  frame, and the hardware bilinear filter the sharp program needs is already there.
+* It binds one of two fragment programs, by a byte argument of its caller (`lbz 0,615(r1)` at `0x2830ec` and `0x2834c4`): the plain one
+  (`0x94fd70`, a single `TEX R0, f[TEX0], tex10`, RSX memory offset `0x1000`) or the one behind the "Smoothing" item of the in-game menu (`0x94fec0`,
+  the average of four taps of unit 10 spaced by unit 11, offset `0x28000`). RSX method `0x8e4` carries the offset, method `0x1d60` the shader control
+  word with the register count.
+* The init code `0x282880` reads the two program pointers from the second table of contents (`r30 = 0x756620`, slots `0x74e660` and
+  `0x74e668`), keeps them in the display object (`0x3172f70 + 0x30` and `+ 0x48`) and copies each microcode (size at header `+0x18`, offset at `+0x1c`)
+  into the RSX memory at the fixed offsets above. The picture routine builds the control word from the header (the register count is the byte at configuration `+0x12`).
+
+The patch writes the new program over the smoothing one, at the same address and with the same size (16 slots, 256 bytes of microcode, `0x240` bytes in
+all), changes the register count in its header from 4 to 6, and turns the two branches that pick the plain program into "always the smoothing path"
+(`0x2830f4` becomes a `nop`, `0x2834cc` becomes `b 0x2830f8`). So the picture is sharp whichever way the Smoothing item is set.
+
+Why in place and at the same size: nothing in the image says what lies after the two copies in the RSX local memory, and the simulator's memory would not show an overrun
+that the console might. The new program is exactly as long as the one it replaces, so the init code writes the very same bytes of the local memory as before (a test checks the set
+of written addresses), and the plain program, still copied to `0x1000`, is never bound. Nothing is added to the image (no cave, no growth of a segment). To fit the 16 slots the two clamps of the PS1 shader
+on the scale `s` are left out (`s` in [1, 16]): the quad's coordinate is linear and never degenerate, so the derivative is never 0, and a scale below 1 only narrows the band.
+
+Not known: how it looks on the console. When the scale is close to 1 (a 640 wide frame on a 720 wide output) the one pixel band covers almost the whole texel and the result
+is about plain bilinear; the sharpening grows with the scale (at 1.5 an edge is blended over 1 pixel instead of 1.5, at 2 over 1 instead of 2). The quad keeps the crop of feature 1, so the vertical
+scale uses the cropped rows. If a game shows a black screen, restore the original with the Triangle button of the app and report which game and which Screen Mode.
+
 ## The controller turns off when a PS2 game starts (investigated, not changed)
 
 On the owner's console the DualShock turns off when a PS2 game is loaded and has to be turned on again with the PS button. Whether the emulator could keep it on was looked at in the stock `ps2_netemu.self` (SHA-256 `bad3e45c...`). Nothing in the package changes it.
@@ -272,14 +307,14 @@ PS2_NETEMU_SELF=ps2_netemu.self python -m pytest -q tests
 ```
 
 You need the stock `ps2_netemu.self` (from `/dev_flash/ps2emu/`); it is not in this repository. `ppc_interp.py` (in
-`tests/`) is a small PowerPC interpreter that runs the real emulator code with the patch applied.
+`tests/`) is a small PowerPC interpreter that runs the real emulator code with the patch applied; `ppcsim.py` is the larger one (floating point included) that runs the picture routine.
 
 ## Build the package
 
 Needs the [ps3dev](https://github.com/ps3dev/ps3dev) toolchain (`PS3DEV` and `PSL1GHT` set).
 
 ```
-python ps2_netemu_patch.py ps2_netemu.self installer/payload/ps2_netemu_v2.bin --hotkey --start-fullscreen
+python ps2_netemu_patch.py ps2_netemu.self installer/payload/ps2_netemu_v2.bin --hotkey --start-fullscreen --sharp
 cd installer
 make pkg            # PS2NetemuPatch.gnpdrm.pkg
 tools/dist.sh       # ../dist/ps2_netemu_v<version>.pkg (needs a CHANGELOG.md section for the version)

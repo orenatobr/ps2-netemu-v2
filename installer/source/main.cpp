@@ -34,6 +34,7 @@ constexpr const char* kOlderPatched[] = {
     "dbdaf3ec69c882c7bef7c1e0ec6ef68563b06f0328fe9da36bb2212023fce70d", "7b19e46c924052df16240e1839d506354a45d8330cddb29fbb1163373c3fbf9e",
     "0df73a5d95687056702fc846a1c6eb02b73b87ddc594ebf2afcf6c198c90d41d", "23f0e17b6561c0db6cf7f90d191b87f1b671de621e16c565773e08abf8be6a11",
     "ee82dfedf62fb0f98636efa6df0a212525b9809998e8b01b42f7e7e6de8f0596", "aac7a8cf480f1d4a767751966e753f321d56fcc7c87476411d59d219ea5dcf06", "328c07c18ed6fbb98b71f28784c420010798f3185c01f6dbec34ed62d4fe6c94",
+    "0c5b5f4676fc2428a119f74519b776f47144de0153be6f3b4d8692bf7ce942e6",
 };
 constexpr const char* kIsoDir = "/dev_hdd0/PS2ISO";
 constexpr const char* kCardDir = "/dev_hdd0/savedata/vmc";
