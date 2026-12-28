@@ -6,7 +6,7 @@ what changed in each release).
 
 ## Status
 
-Release `v2.17`. Checked on the console with the Grandia III and Dragon Quest VIII ISOs. The Screen Mode shortcut (SELECT + L1 + R1) was checked on the console, including the side bars after going back to Normal (`v2.15`).
+Release `v2.16` is the `latest` (`v2.17` is a pre-release: black screen on the console). Checked on the console with the Grandia III and Dragon Quest VIII ISOs. The Screen Mode shortcut (SELECT + L1 + R1) was checked on the console, including the side bars after going back to Normal (`v2.15`).
 
 | Feature | State |
 |---|---|
@@ -20,7 +20,7 @@ Release `v2.17`. Checked on the console with the Grandia III and Dragon Quest VI
 | **The emulator starts in Full Screen** | In `v2.16`, whatever Screen Mode the system sent. Two words of the video start-up. Not checked on a console yet. Replaces the `--up-convert=2` experiment (`v2.11`), which forced only the settings byte. |
 | 16:9 option in that menu (full screen stretch) | Not implemented as a menu item, see "16:9: what was found" below |
 | No blur: texture sampler NEAREST instead of LINEAR in the texture binder | In `v2.08`. By reading the code and host tests; not seen on the TV |
-| **Sharp picture: the game frame is stretched with a sharp bilinear program, not blurred** | In `v2.17`. Same shader as the PS1 emulator. The real init and picture routines run in a PowerPC simulator (release image, both flags) and the shader in a fragment simulator; not seen on a console yet. See "Feature 3" below. |
+| **Sharp picture: the game frame is stretched with a sharp bilinear program, not blurred** | In `v2.17`. Same shader as the PS1 emulator. The real init and picture routines run in a PowerPC simulator (release image, both flags) and the shader in a fragment simulator; **black screen on the console in `v2.17`**, cause under investigation (see the CHANGELOG). See "Feature 3" below. |
 | No dither: RSX dither switch (method `0x0300`) written as 0 in the state reset | In `v2.08`. Same caveat; on an 8 bits per channel target it should change nothing visible |
 | Radiata Stories (US) experience points through webMAN | Fixed in `v2.09`, speed in `v2.10`: the app writes a CONFIG with the unpack hook and only the safe loop edit beside the ISO (see "Radiata Stories" below). Played on a console |
 | Safe installer (backup, hash checks, restore) | In the package |
