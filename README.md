@@ -6,7 +6,7 @@ what changed in each release).
 
 ## Status
 
-Release `v2.16` is the `latest` (`v2.17` is a pre-release: black screen on the console). Checked on the console with the Grandia III and Dragon Quest VIII ISOs. The Screen Mode shortcut (SELECT + L1 + R1) was checked on the console, including the side bars after going back to Normal (`v2.15`).
+Release `v2.18` is the `latest` (`v2.17` is a pre-release: black screen on the console, fixed in `v2.18`). Checked on the console with the Grandia III and Dragon Quest VIII ISOs. The Screen Mode shortcut (SELECT + L1 + R1) was checked on the console, including the side bars after going back to Normal (`v2.15`).
 
 | Feature | State |
 |---|---|
@@ -20,7 +20,7 @@ Release `v2.16` is the `latest` (`v2.17` is a pre-release: black screen on the c
 | **The emulator starts in Full Screen** | In `v2.16`, whatever Screen Mode the system sent. Two words of the video start-up. Not checked on a console yet. Replaces the `--up-convert=2` experiment (`v2.11`), which forced only the settings byte. |
 | 16:9 option in that menu (full screen stretch) | Not implemented as a menu item, see "16:9: what was found" below |
 | No blur: texture sampler NEAREST instead of LINEAR in the texture binder | In `v2.08`. By reading the code and host tests; not seen on the TV |
-| **Sharp picture: the game frame is stretched with a sharp bilinear program, not blurred** | In `v2.17`. Same shader as the PS1 emulator. The real init and picture routines run in a PowerPC simulator (release image, both flags) and the shader in a fragment simulator; **black screen on the console in `v2.17`**, cause under investigation (see the CHANGELOG). See "Feature 3" below. |
+| **Sharp picture: the game frame is stretched with a sharp bilinear program, not blurred** | In `v2.18` (`v2.17` showed a black screen: its program read the texture coordinate with the perspective flag of the stock PS2 programs, 0; the PS1 shader's flag, 1, shows the picture). Same shader as the PS1 emulator. The real init and picture routines run in a PowerPC simulator (release image, both flags) and the shader in a fragment simulator; checked on the console in `v2.18` (see the CHANGELOG for the `v2.17` bisection). See "Feature 3" below. |
 | No dither: RSX dither switch (method `0x0300`) written as 0 in the state reset | In `v2.08`. Same caveat; on an 8 bits per channel target it should change nothing visible |
 | Radiata Stories (US) experience points through webMAN | Fixed in `v2.09`, speed in `v2.10`: the app writes a CONFIG with the unpack hook and only the safe loop edit beside the ISO (see "Radiata Stories" below). Played on a console |
 | Safe installer (backup, hash checks, restore) | In the package |
@@ -204,7 +204,7 @@ the card with `ps2card.copy_save`.
 
 The frame of the game is stretched to the screen by one textured quad (feature 1). A PS2 frame is 640 texels wide (or 512, 480...) and
 the screen is 1280 or 720 pixels wide, so the scale is rarely a whole number and plain bilinear filtering blurs every edge between two game pixels.
-`v2.17` replaces the fragment program of that draw with DuckStation's "Bilinear (Sharp)": the texture coordinate is pulled to the middle
+`v2.18` replaces the fragment program of that draw with DuckStation's "Bilinear (Sharp)": the texture coordinate is pulled to the middle
 of the texel everywhere except in a band one output pixel wide around each texel edge, and the hardware filter blends only inside that band
 (`sharp.py` has the formula, its derivation and the program; it is the shader of the PS1 emulator with texture unit 10).
 
