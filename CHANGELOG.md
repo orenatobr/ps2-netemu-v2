@@ -2,6 +2,12 @@
 
 Every release lists what changed here, newest first. The section of a version is its release notes: `installer/tools/release_notes.sh` prints it and `installer/tools/dist.sh` refuses to package a version that has none. The version lives in `VERSION`; the package and the app show it, the tag is `v<version>`.
 
+## v2.18
+- Fixes the black screen of v2.17: the sharp picture program now reads the texture coordinate with the perspective flag 1 (the default of `fpasm`, the flag of the PS1 shader that ran on a console), instead of the flag 0 of the stock PS2 programs. It is the only change to the program: same 16 slots, same 7 registers, same instructions, same two branches. `sharp.py`, `tests/test_sharp.py`.
+- How it was found: bisection on the console (2026-12-31). v2.16, 2.19 (v2.16 + the two branches) and 2.20 (v2.16 + the plain program written over the smoothing one) show the picture, so Full Screen at start, the branches and the program swap are not the cause. Then 2.23 (v2.16 + the whole shader with flag 1) shows the picture, so the flag was the cause. 2.24 to 2.26 were not needed and were never tested.
+- Everything else is the image of v2.17 (Full Screen at start, the shortcut, the crop, the card per game). The payload is bit for bit the one of test build 2.23 (sha256 `ce420d3c...`). The installer now knows the v2.17 release and four test builds as older ones.
+- Tests: the flag of the interpolant is now asserted to be 1 (it failed before the change); the whole suite passes.
+
 ## v2.17
 - The game frame is stretched with a sharp bilinear program instead of plain or smoothing filtering (`ps2_netemu_patch.py --sharp`, `sharp.py`). It is DuckStation's "Bilinear (Sharp)", the shader the PS1 emulator got in v2.30: the sample point stays in the middle of the texel except in a band one output pixel wide around each texel edge, so game pixels stay crisp and have an even width at any scale.
 - How: the picture routine (`0x282978`) samples the frame as texture unit 10, in texels, with a LINEAR magnification filter it writes itself, and binds the plain program (`0x94fd70`) or the Smoothing one (`0x94fec0`). The new program is written over the smoothing one, at the same address and with the same size (256 bytes of microcode), and the two branches that pick the plain program now take the smoothing path (`0x2830f4` becomes a `nop`, `0x2834cc` becomes `b 0x2830f8`), so the picture is sharp whichever way the in-game Smoothing item is set. The register count the routine declares goes from 2 or 4 to 6 (it reads it from the program header).

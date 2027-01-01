@@ -68,7 +68,9 @@ def prefix() -> list[F.Inst]:
 
     The interpolant is read by one instruction only (`MOV R1.xy, f[TEX0]`), which is the one way the stock programs read
     it (none mixes it with a constant or a second register); everything after works on R1. The perspective flag of the
-    interpolant source is 0, as in both stock programs of this emulator. The constants are loaded once into R6
+    interpolant source is 1 (the `fpasm` default), as in the PS1 shader that ran on a console: the flag 0 of the stock
+    PS2 programs gave a black screen on a console (v2.17), the same shader with flag 1 shows the picture (test build
+    2.23). The constants are loaded once into R6
     (`MOV R6.xy, c`: 0.5 and 16), so each later use is one slot instead of two: that is what keeps the guard on the
     scale inside 16 slots.
 
@@ -78,7 +80,7 @@ def prefix() -> list[F.Inst]:
     k = (0.5, S_MAX, 0.0, 0.0)
     half, top = F.R(6, "xxxx"), F.R(6, "yyyy")
     return [
-        F.Inst("MOV", 1, "xy", (F.TEX0("xy"),), extra={"persp": 0}),  # R1 = (u, v) in texels
+        F.Inst("MOV", 1, "xy", (F.TEX0("xy"),)),  # R1 = (u, v) in texels
         F.Inst("MOV", 6, "xy", (F.C("xy"),), k),  # R6 = (0.5, 16)
         F.Inst("ADD", 2, "xy", (F.R(1), half)),  # R2 = u + 0.5
         F.Inst("FLR", 2, "xy", (F.R(2),)),  # R2 = b, the nearest texel edge

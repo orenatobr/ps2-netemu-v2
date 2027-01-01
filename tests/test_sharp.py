@@ -254,10 +254,11 @@ def test_only_one_instruction_reads_the_interpolant_and_it_reads_nothing_else():
             assert ins.op == "MOV" and len(types) == 1 and ins.consts is None
 
 
-def test_the_interpolant_has_the_perspective_flag_of_the_stock_programs_of_this_emulator():
+def test_the_interpolant_has_the_perspective_flag_of_the_ps1_shader_that_ran_on_a_console():
+    """Console result: the flag 0 of the stock PS2 programs gave a black screen (v2.17), the flag 1 shows the picture."""
     words = [w for ins in S.prefix() for w in F.encode(ins)]
     first = F.split(words)[0][0]
-    assert F.fields(first)[3]["persp"] == 0
+    assert F.fields(first)[3]["persp"] == 1
 
 
 def test_no_instruction_but_the_last_has_the_end_flag_in_the_prefix():
