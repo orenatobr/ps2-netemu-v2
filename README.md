@@ -282,7 +282,8 @@ schedule (launchd or cron) while the Mac and the console are on the same network
 
 1. Copy `ps2_netemu_v<version>.pkg` to the console (USB drive or `/dev_hdd0/packages`) and install it from the XMB
    (Game > Package Manager > Install Package Files).
-2. Open **PS2 Emulator Patch**. Press **Cross** (or Circle with the Japanese layout) to install, **Triangle** to restore
+2. Open **PS2 Emulator Patch**. It is listed in the **Video** column of the XMB, not with the games (the package category is
+   `AV`, so it does not mix with the PS3 and PSN games). Press **Cross** (or Circle with the Japanese layout) to install, **Triangle** to restore
    the original, the other face button to exit.
 
 The app saves the original to `/dev_hdd0/ps2_netemu_stock.self` first and checks every write by hash. It refuses any
