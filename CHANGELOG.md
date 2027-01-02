@@ -2,6 +2,12 @@
 
 Every release lists what changed here, newest first. The section of a version is its release notes: `installer/tools/release_notes.sh` prints it and `installer/tools/dist.sh` refuses to package a version that has none. The version lives in `VERSION`; the package and the app show it, the tag is `v<version>`.
 
+## v2.19
+- The package is listed in the Video column of the XMB, not in the Game column with the PS3 and PSN games. `CATEGORY` of `installer/pkg/sfo.xml` goes from `HG` to `AV` (`tests/test_package_category.py`).
+- Why `AV`: the XMB shows everything of `/dev_hdd0/game` in the Game column except a list of categories, and `HG` is the category of a PS3 game, so the installer mixed with them. Tested with another package on the same console: `SF` hides the icon, `HM` moves it to the PlayStation Network column, an unknown code shows as Unknown and does not start, `AV` shows it in the Video column.
+- Only the package metadata changes. The emulator image is the one of v2.18, bit for bit (sha256 `ce420d3c...`), so the installer needs no new hash.
+- Needs a check on a console: the icon in the Video column, and that the app opens from there.
+
 ## v2.18
 - Fixes the black screen of v2.17: the sharp picture program now reads the texture coordinate with the perspective flag 1 (the default of `fpasm`, the flag of the PS1 shader that ran on a console), instead of the flag 0 of the stock PS2 programs. It is the only change to the program: same 16 slots, same 7 registers, same instructions, same two branches. `sharp.py`, `tests/test_sharp.py`.
 - How it was found: bisection on the console (2026-12-31). v2.16, 2.19 (v2.16 + the two branches) and 2.20 (v2.16 + the plain program written over the smoothing one) show the picture, so Full Screen at start, the branches and the program swap are not the cause. Then 2.23 (v2.16 + the whole shader with flag 1) shows the picture, so the flag was the cause. 2.24 to 2.26 were not needed and were never tested.
