@@ -6,7 +6,7 @@ what changed in each release).
 
 ## Status
 
-Release `v2.18` is the `latest` (`v2.17` is a pre-release: black screen on the console, fixed in `v2.18`). Checked on the console with the Grandia III and Dragon Quest VIII ISOs. The Screen Mode shortcut (SELECT + L1 + R1) was checked on the console, including the side bars after going back to Normal (`v2.15`).
+Release `v2.19` is the `latest` (`v2.17` is a pre-release: black screen on the console, fixed in `v2.18`). Checked on the console with the Grandia III and Dragon Quest VIII ISOs. The Screen Mode shortcut (SELECT + L1 + R1) was checked on the console, including the side bars after going back to Normal (`v2.15`).
 
 | Feature | State |
 |---|---|
